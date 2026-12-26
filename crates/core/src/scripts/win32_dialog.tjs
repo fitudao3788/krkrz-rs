@@ -1,0 +1,256 @@
+// win32dialog.dll。Windows のダイアログの代わりに、ゲームの画面の上に部品を描く。
+// 継承したクラスの変数と重ならないよう、内部の名前は `__` で始める。
+class WIN32Dialog {
+	var _owner, _modeless = false, __itemTexts = %[], __header, __items = [], __controls, __isOpen = false, __result = 0;
+	var __progressItem, __progressValue = 0, __isCanceled = false;
+
+	function WIN32Dialog(owner) { _owner = owner; }
+	function finalize() {
+		closeProgress();
+		close(global.WIN32Dialog.IDCANCEL) if _modeless;
+	}
+	function loadResource() {}
+	// 引数の部品は、呼び出しの後で無効になる。
+	function makeTemplate(header, items*) {
+		__header = header._values;
+		__items = [];
+		for (var i = 0; i < items.count; i++) __items.add(items[i]._values);
+		var pointSize = +__header.pointSize;
+		__controls = new global.WIN32Dialog__Controls(string __header.title, +__header.cx, +__header.cy, pointSize > 0 ? pointSize : 9, __items);
+	}
+	function __findItem(windowClass) {
+		for (var i = 0; i < __items.count; i++) {
+			if (__items[i].windowClass == windowClass) return __items[i];
+		}
+	}
+	// ほかに選ぶ部品がない、文字を入力するだけのダイアログの欄。
+	function __findOnlyField() {
+		var found;
+		for (var i = 0; i < __items.count; i++) {
+			var item = __items[i], windowClass = item.windowClass, kind = item.style & 0xf;
+			if (windowClass == global.WIN32Dialog.EDIT) {
+				if (found !== void || item.style & global.WIN32Dialog.ES_READONLY) return;
+				found = item;
+			} else if (windowClass == global.WIN32Dialog.BUTTON) {
+				if (kind != global.WIN32Dialog.BS_PUSHBUTTON && kind != global.WIN32Dialog.BS_DEFPUSHBUTTON && kind != global.WIN32Dialog.BS_GROUPBOX) return;
+			} else if (windowClass != global.WIN32Dialog.STATIC) return;
+		}
+		return found;
+	}
+	function __askText(field) {
+		onInit();
+		var label = __findItem(global.WIN32Dialog.STATIC);
+		var isMultiline = (field.style & global.WIN32Dialog.ES_MULTILINE) != 0;
+		var answer = global.WIN32Dialog.askText(string __header.title, label !== void ? string label.title : "", getItemText(field.id), isMultiline);
+		setItemText(field.id, answer.replace(/\n/g, "\r\n")) if answer !== void;
+		onCommand(0x111, answer !== void ? global.WIN32Dialog.IDOK : global.WIN32Dialog.IDCANCEL, 0);
+		return __result;
+	}
+	function __run() {
+		try {
+			__operate();
+		} catch (error) {
+			__isOpen = false;
+			__controls.finish();
+			throw error;
+		}
+		__controls.finish();
+	}
+	function __operate() {
+		__isOpen = true;
+		onInit();
+		while (__isOpen) {
+			var event = __controls.wait();
+			if (!__isOpen) break;
+			if (event === void) {
+				close(global.WIN32Dialog.IDCANCEL);
+				break;
+			}
+			__receive(event*);
+		}
+	}
+	function __receive(isScroll, notice, id, position) {
+		if (__progressItem !== void) {
+			progressCanceled = true if id == global.WIN32Dialog.IDCANCEL;
+		} else if (isScroll) onHScroll(0x114, notice | position << 16, getItem(id));
+		else onCommand(0x111, id & 0xffff | notice << 16, getItem(id));
+	}
+	function open() {
+		__result = 0;
+		if (_modeless) {
+			__isOpen = true;
+			onInit();
+			show(global.WIN32Dialog.SW_SHOW) if __isOpen && __header.style & global.WIN32Dialog.WS_VISIBLE;
+			return 0;
+		}
+		var field = __findOnlyField();
+		if (field !== void) return __askText(field);
+		__run();
+		return __result;
+	}
+	function close(result = 0) {
+		if (__progressItem !== void) return;
+		__result = result;
+		__stop();
+	}
+	// 待っている間に、ゲームのタイマーなどから閉じられることもある。
+	function __stop() {
+		__isOpen = false;
+		if (__controls === void) return;
+		if (_modeless) __controls.hide();
+		else __controls.wake();
+	}
+	function show(command) {
+		if (!__isOpen) return;
+		if (command != global.WIN32Dialog.SW_HIDE) __controls.float(this) if _modeless;
+		else if (_modeless) __controls.hide();
+		else __stop();
+	}
+	// ゲームは処理を続けながら、進み具合だけを見せる。
+	function openProgress(id, window, isBlocking = typeof window != "Object") {
+		if (__isOpen || __controls === void) return false;
+		__progressItem = id;
+		__progressValue = 0;
+		__isCanceled = false;
+		__isOpen = true;
+		sendItemMessage(id, global.WIN32Dialog.PBM_SETRANGE, 0, 10000 << 16);
+		onInit();
+		__controls.float(this, isBlocking);
+		__controls.pump();
+		return true;
+	}
+	function closeProgress() {
+		if (__progressItem === void) return;
+		__progressItem = void;
+		__isOpen = false;
+		__controls.hide();
+	}
+	function messageBox(window, text, caption, type = 0) { return global.WIN32Dialog.askMessage(+type, text, caption); }
+	// 部品のハンドルの代わりに、番号から決まる 0 でない値を使う。
+	function getItem(id) { return id + 0x10000; }
+	function getItemID(item) { return item - 0x10000; }
+	function getItemClassName() { return ""; }
+	function setItemInt(id, value) { setItemText(id, string int +value); }
+	function getItemInt(id) { return int +getItemText(id); }
+	function setItemText(id, text) {
+		__itemTexts[id] = text;
+		__controls.setText(id, string text) if __controls !== void;
+	}
+	function getItemText(id) {
+		var text = __controls !== void ? __controls.getText(id) : void;
+		return string(text !== void ? text : __itemTexts[id]);
+	}
+	function setItemEnabled(id, isEnabled) { __controls.setEnabled(id, isEnabled) if __controls !== void; }
+	function getItemEnabled(id) { return __controls !== void && __controls.isEnabled(id); }
+	function setItemFocus(id) { __controls.focus(id) if __controls !== void; }
+	function setItemPos() {}
+	function setItemSize() {}
+	function getItemLeft() { return 0; }
+	function getItemTop() { return 0; }
+	function getItemWidth() { return 0; }
+	function getItemHeight() { return 0; }
+	function setItemBitmap() {}
+	function sendItemMessage(id, message, first = 0, second = 0) { return __controls !== void ? +__controls.send(id, message, first, second) : 0; }
+	function getBaseUnits() { return %[ width: 8, height: 16, h: 8, v: 16 ]; }
+	function mapRect(rect) { return rect; }
+	function invalidateRect() {}
+	function setPos() {}
+	function setSize() {}
+	function setActive() {}
+	function InitCommonControls() {}
+	function InitCommonControlsEx() {}
+	function initCommonControls() {}
+	function initCommonControlsEx() {}
+	function openPropertySheet() { return 0; }
+	function setMessageResult() {}
+	function chooseColor() { return 0; }
+	function onInit() { return true; }
+	function onCommand() { return false; }
+	function onHScroll() { return false; }
+	function onVScroll() { return false; }
+	function onNotify() { return false; }
+	function onSize() { return false; }
+	function onClose() { return false; }
+	property left { getter { return 0; } }
+	property top { getter { return 0; } }
+	property width { getter { return 0; } }
+	property height { getter { return 0; } }
+	property icon { getter { return void; } setter(v) {} }
+	property modeless { getter { return _modeless; } setter(v) { _modeless = v; } }
+	property HWND { getter { return 0; } }
+	property isValid { getter { return __isOpen; } }
+	property progress { getter { return __progressItem !== void; } }
+	// 0 から 100 までの割合。負の数なら、終わりがわからないことを表す。
+	property progressValue {
+		getter { return __progressValue; }
+		setter(value) {
+			if (__progressItem === void) throw new Exception("dialog is not progress mode.");
+			var isEndless = value < 0;
+			sendItemMessage(__progressItem, global.WIN32Dialog.PBM_SETMARQUEE, isEndless) if isEndless != (__progressValue < 0);
+			__progressValue = value;
+			var position = isEndless ? System.getTickCount() * 5 % 10000 : int(value * 100);
+			sendItemMessage(__progressItem, global.WIN32Dialog.PBM_SETPOS, position);
+			__controls.pump();
+		}
+	}
+	property progressCanceled {
+		getter {
+			__controls.pump() if __progressItem !== void;
+			return __isCanceled;
+		}
+		setter(isCanceled) {
+			__isCanceled = !!isCanceled;
+			setItemEnabled(global.WIN32Dialog.IDCANCEL, !__isCanceled);
+		}
+	}
+}
+
+class WIN32Dialog__Template {
+	var _items, _values = %[];
+	function store(values) { _values = values; (Dictionary.assign incontextof this)(values, false) if values !== void; }
+	property dlgItems { getter { return _items; } setter(v) { _items = v; } }
+}
+class WIN32Dialog__Resource { function WIN32Dialog__Resource() {} }
+WIN32Dialog.SolidBrush = WIN32Dialog__Resource;
+WIN32Dialog.Bitmap = WIN32Dialog__Resource;
+WIN32Dialog.Header = WIN32Dialog__Template;
+WIN32Dialog.Items = WIN32Dialog__Template;
+
+with (WIN32Dialog) {
+	.BUTTON = 0x80, .EDIT = 0x81, .STATIC = 0x82, .LISTBOX = 0x83, .SCROLLBAR = 0x84, .COMBOBOX = 0x85;
+	.PBM_SETRANGE = 0x401, .PBM_SETPOS = 0x402, .PBM_DELTAPOS = 0x403, .PBM_SETSTEP = 0x404, .PBM_STEPIT = 0x405;
+	.PBM_SETRANGE32 = 0x406, .PBM_GETPOS = 0x408, .PBM_SETMARQUEE = 0x40a, .PBS_SMOOTH = 1, .PBS_MARQUEE = 8;
+	.PROGRESS = "msctls_progress32", .TRACKBAR = "msctls_trackbar32", .LISTVIEW = "SysListView32";
+	.BLACK_BRUSH = 4, .WHITE_BRUSH = 0;
+	.BM_GETCHECK = 0xf0, .BM_SETCHECK = 0xf1, .BM_GETSTATE = 0xf2, .BN_CLICKED = 0;
+	.BS_PUSHBUTTON = 0, .BS_DEFPUSHBUTTON = 1, .BS_CHECKBOX = 2, .BS_AUTOCHECKBOX = 3, .BS_RADIOBUTTON = 4;
+	.BS_GROUPBOX = 7, .BS_AUTORADIOBUTTON = 9, .BS_ICON = 0x40, .BS_FLAT = 0x8000;
+	.CBEM_INSERTITEMW = 0x40b, .CBEN_ENDEDITA = -805, .CBEN_ENDEDITW = -806;
+	.CBS_SIMPLE = 1, .CBS_DROPDOWN = 2, .CBS_DROPDOWNLIST = 3;
+	.CB_ADDSTRING = 0x143, .CB_DELETESTRING = 0x144, .CB_GETCOUNT = 0x146, .CB_GETCURSEL = 0x147, .CB_SETCURSEL = 0x14e, .CBN_SELCHANGE = 1;
+	.DS_FIXEDSYS = 8, .DS_SETFONT = 0x40, .DS_SHELLFONT = 0x48, .DS_MODALFRAME = 0x80, .DS_CENTER = 0x800, .DS_CENTERMOUSE = 0x1000;
+	.EM_SETSEL = 0xb1, .EM_SCROLLCARET = 0xb7, .EM_SETREADONLY = 0xcf, .EM_LIMITTEXT = 0xc5, .EN_CHANGE = 0x300;
+	.ES_LEFT = 0, .ES_MULTILINE = 4, .ES_AUTOVSCROLL = 0x40, .ES_AUTOHSCROLL = 0x80, .ES_NOHIDESEL = 0x100;
+	.ES_READONLY = 0x800, .ES_WANTRETURN = 0x1000;
+	.FW_NORMAL = 400, .FW_BOLD = 700, .GWL_STYLE = -16, .GWL_EXSTYLE = -20, .ICC_USEREX_CLASSES = 0x200;
+	.LBN_SELCHANGE = 1, .LBN_DBLCLK = 2, .LBS_NOTIFY = 1, .LBS_MULTIPLESEL = 8, .LBS_OWNERDRAWFIXED = 0x10, .LBS_EXTENDEDSEL = 0x800;
+	.LB_ADDSTRING = 0x180, .LB_SETCURSEL = 0x186, .LB_GETSEL = 0x187, .LB_GETCURSEL = 0x188, .LB_GETCOUNT = 0x18b;
+	.LB_RESETCONTENT = 0x184, .LB_SETSEL = 0x185, .LB_SETTOPINDEX = 0x197, .LB_GETTOPINDEX = 0x18e, .LB_SETITEMHEIGHT = 0x1a0;
+	.LVM_DELETEALLITEMS = 0x1009, .LVM_DELETECOLUMN = 0x101c, .LVM_INSERTCOLUMNW = 0x1061, .LVS_REPORT = 1, .LVS_EX_GRIDLINES = 1;
+	.ODS_SELECTED = 1, .SBM_GETPOS = 0xe1;
+	.SS_LEFT = 0, .SS_CENTER = 1, .SS_RIGHT = 2, .SS_ICON = 3, .SS_BITMAP = 0xe, .SS_CENTERIMAGE = 0x200, .SS_SUNKEN = 0x1000;
+	.TBM_GETPOS = 0x400, .TBM_SETPOS = 0x405, .TBM_SETRANGEMIN = 0x407, .TBM_SETRANGEMAX = 0x408, .TBM_SETTICFREQ = 0x414;
+	.TBS_AUTOTICKS = 1, .TBS_HORZ = 0;
+	.WS_TABSTOP = 0x10000, .WS_MAXIMIZEBOX = 0x10000, .WS_GROUP = 0x20000, .WS_MINIMIZEBOX = 0x20000, .WS_THICKFRAME = 0x40000;
+	.WS_SYSMENU = 0x80000, .WS_HSCROLL = 0x100000, .WS_VSCROLL = 0x200000, .WS_DLGFRAME = 0x400000, .WS_BORDER = 0x800000;
+	.WS_CAPTION = 0xc00000, .WS_OVERLAPPEDWINDOW = 0xcf0000, .WS_CLIPCHILDREN = 0x2000000, .WS_VISIBLE = 0x10000000;
+	.WS_CHILD = 0x40000000, .WS_POPUP = 0x80000000;
+	.WS_EX_DLGMODALFRAME = 1, .WS_EX_TOPMOST = 8, .WS_EX_TOOLWINDOW = 0x80, .WS_EX_WINDOWEDGE = 0x100, .WS_EX_CLIENTEDGE = 0x200;
+	.WS_EX_APPWINDOW = 0x40000;
+	.MB_OK = 0, .MB_OKCANCEL = 1, .MB_YESNOCANCEL = 3, .MB_YESNO = 4, .MB_RETRYCANCEL = 5;
+	.SW_HIDE = 0, .SW_SHOW = 5;
+	.MB_ICONHAND = 0x10, .MB_ICONSTOP = 0x10, .MB_ICONERROR = 0x10, .MB_ICONQUESTION = 0x20;
+	.MB_ICONEXCLAMATION = 0x30, .MB_ICONWARNING = 0x30, .MB_ICONASTERISK = 0x40, .MB_ICONINFORMATION = 0x40;
+	.MB_DEFBUTTON1 = 0, .MB_DEFBUTTON2 = 0x100, .MB_DEFBUTTON3 = 0x200;
+	.IDOK = 1, .IDCANCEL = 2, .IDABORT = 3, .IDRETRY = 4, .IDIGNORE = 5, .IDYES = 6, .IDNO = 7;
+}

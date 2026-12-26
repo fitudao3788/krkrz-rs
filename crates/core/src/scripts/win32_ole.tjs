@@ -1,0 +1,46 @@
+// win32ole.dll。Windows の部品のうち、KAG が文章の読み上げに使うものだけを、同じ名前で用意する。
+class WIN32OLE {
+	var Language, __voices, __voice;
+
+	function WIN32OLE(name) {
+		if (name != "SAPI.SpVoice" && name != "ScriptControl") throw new Exception("対応していない部品です: " + name);
+		__voices = global.WIN32OLE__Speech.voices();
+		if (!__voices.count) throw new Exception("使える声がありません");
+		__voice = __voices[0].id;
+	}
+	function finalize() {}
+	function invoke(name, args*) { return this[name](args*); }
+
+	// SAPI.SpVoice。返すものは、関数としても、数を持つ配列としても使われる。
+	function GetVoices() {
+		for (var i = 0; i < __voices.count; i++) {
+			__voices[i].GetAttribute = function(name) { return name == "Language" ? this.language : ""; } incontextof __voices[i];
+		}
+		var find = function(index) { return this[index]; } incontextof __voices;
+		find.Count = __voices.count;
+		return find;
+	}
+
+	// ScriptControl。KAG が渡す JScript の関数を、名前で呼び分ける。
+	function AddCode() {}
+	function Run(name, args*) {
+		switch (name) {
+		case "Init": return __voice;
+		case "Term": return;
+		case "SetToken":
+			for (var i = 0; i < __voices.count; i++) {
+				if (__voices[i].id == args[0]) {
+					__voice = args[0];
+					return true;
+				}
+			}
+			return false;
+		case "GetTokenCount": return __voices.count;
+		case "GetToken": return __voices[args[0]].id;
+		case "GetTokenName": return __voices[args[0]].name;
+		case "GetTokenAttr": return args[1] == "Language" ? __voices[args[0]].language : "";
+		case "Save": return global.WIN32OLE__Speech.save(__voice, args[1], args[2] & 8, args[0]);
+		}
+		throw new Exception("対応していない関数です: " + name);
+	}
+}

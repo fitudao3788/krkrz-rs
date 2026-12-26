@@ -1,0 +1,133 @@
+// windowEx.dll。機種に依存する操作の多くは、状態だけを持つ。
+class Window__members {
+	function maximize() { this._maximized = true; }
+	function minimize() { global.Window._minimize(this); }
+	function showRestore() { this._maximized = false; }
+	property maximized {
+		getter { return this._maximized; }
+		setter(v) { this._maximized = v; }
+	}
+	property minimized { getter { return false; } setter(v) {} }
+	property disableResize {
+		getter { return typeof this.__disableResize != "undefined" && this.__disableResize; }
+		setter(v) { this.__disableResize = !!v; global.Window._setResizable(this, !v); }
+	}
+	property disableMove { getter { return false; } setter(v) {} }
+	property exSystemMenu {
+		getter { return typeof this.__exSystemMenu != "undefined" ? this.__exSystemMenu : void; }
+		setter(v) { this.__exSystemMenu = v; }
+	}
+	property enableNCMouseEvent { getter { return false; } setter(v) {} }
+	property enableWinMsgHook { getter { return false; } setter(v) {} }
+	function resetWindowIcon() {}
+	function setWindowIcon() {}
+	function setWindowCornerPreference() { return false; }
+	function getClientRect() { return %[ x: left, y: top, w: innerWidth, h: innerHeight ]; }
+	function getWindowRect() { return %[ x: left, y: top, w: width, h: height ]; }
+	function getNormalRect() { return %[ x: left, y: top, w: width, h: height ]; }
+	function setClientRect(rect) {
+		setPos(rect.x === void ? left : rect.x, rect.y === void ? top : rect.y);
+		setInnerSize(rect.w === void ? innerWidth : rect.w, rect.h === void ? innerHeight : rect.h);
+	}
+	function bringTo() {}
+	function sendToBack() {}
+	function acquireImeControl() { return true; }
+	function resetImeContext() { return true; }
+	function registerExEvent() { this.__sendsExtraEvents = true; }
+	function registerDeviceChange() {}
+	function registerHotKey() { return false; }
+	function setOverlayBitmap(layer) { global.Window._cover(this, layer); }
+	function setIconicPreview() {}
+	// 調べられるのは、今のマウスの位置だけ。
+	function ncHitTest() {
+		var hasMenu = typeof global.MenuItem != "undefined";
+		return hasMenu && global.MenuItem.isPointed() ? global.Window.nchtMenu : global.Window.nchtClient;
+	}
+	function focusMenuByKey() { return false; }
+	function setMessageHook() { return 0; }
+}
+
+with (Window) {
+	&.nchtError = -2, &.nchtTransparent = -1, &.nchtNoWhere = 0, &.nchtClient = 1, &.nchtCaption = 2, &.nchtSysMenu = 3;
+	&.nchtSize = 4, &.nchtGrowBox = 4, &.nchtMenu = 5, &.nchtHScroll = 6, &.nchtVScroll = 7, &.nchtMinButton = 8;
+	&.nchtReduce = 8, &.nchtMaxButton = 9, &.nchtZoom = 9, &.nchtLeft = 10, &.nchtRight = 11, &.nchtTop = 12;
+	&.nchtTopLeft = 13, &.nchtTopRight = 14, &.nchtBottom = 15, &.nchtBottomLeft = 16, &.nchtBottomRight = 17, &.nchtBorder = 18;
+	&.getNotificationNum = function(name) {
+		var numbers = %[
+			DESTROY: 0x02, MOVE: 0x03, SIZE: 0x05, ACTIVATE: 0x06, SETFOCUS: 0x07, KILLFOCUS: 0x08, PAINT: 0x0f, CLOSE: 0x10,
+			SETCURSOR: 0x20, INPUT: 0xff, KEYDOWN: 0x100, KEYUP: 0x101, CHAR: 0x102, SYSKEYDOWN: 0x104, SYSKEYUP: 0x105,
+			SYSCHAR: 0x106, COMMAND: 0x111, SYSCOMMAND: 0x112, TIMER: 0x113, MOUSEMOVE: 0x200, LBUTTONDOWN: 0x201, LBUTTONUP: 0x202,
+			LBUTTONDBLCLK: 0x203, RBUTTONDOWN: 0x204, RBUTTONUP: 0x205, MBUTTONDOWN: 0x207, MBUTTONUP: 0x208, MOUSEWHEEL: 0x20a,
+			XBUTTONDOWN: 0x20b, XBUTTONUP: 0x20c, XBUTTONDBLCLK: 0x20d, MOUSEHWHEEL: 0x20e, POWERBROADCAST: 0x218,
+			DEVICECHANGE: 0x219, DROPFILES: 0x233, TOUCH: 0x240, APPCOMMAND: 0x319, GESTURE: 0x119, GETMINMAXINFO: 0x24
+		];
+		return numbers[name.toUpperCase()];
+	} incontextof null;
+	&.getNotificationName = function() { return void; } incontextof null;
+}
+
+if (typeof global.MenuItem != "undefined") {
+	with (MenuItem) {
+		&.biSystem = 1, &.biRestore = 2, &.biMinimize = 3, &.biClose = 5, &.biCloseDisabled = 6, &.biMinimizeDisabled = 7;
+		&.biPopupClose = 8, &.biPopupRestore = 9, &.biPopupMaximize = 10, &.biPopupMinimize = 11;
+	}
+}
+
+class MenuItem__members {
+	property bmpChecked { getter { return 0; } setter(v) {} }
+	property bmpUnchecked { getter { return 0; } setter(v) {} }
+	property bmpItem {
+		getter { return this._icon; }
+		setter(v) { this._icon = global.MenuItem.iconNumber(v); global.MenuItem.markChanged(); }
+	}
+	// 辞書の配列で作ったメニューをマウスの位置に出し、選ばれた辞書を返す。
+	function popupEx(flags, x, y, window, exclude, items) {
+		if (typeof items != "Object" || items === null) return void;
+		return global.MenuItem.track(global.MenuItem.describeAll(items));
+	}
+}
+
+class Console__members {
+	function restoreMaximize() {}
+	function maximize() {}
+	function getRect() { return void; }
+	function setPos() {}
+	function getPlacement() { return void; }
+	function setPlacement() {}
+	function bringAfter() {}
+}
+
+class Pad__members {
+	function registerExEvent() {}
+}
+
+class System__members {
+	function getDisplayMonitors() { return [ System.getMonitorInfo() ]; }
+	function getMonitorInfo() {
+		return %[
+			name: "DISPLAY1", primary: true,
+			monitor: %[ x: 0, y: 0, w: System.screenWidth, h: System.screenHeight ],
+			intersect: %[ x: 0, y: 0, w: System.screenWidth, h: System.screenHeight ],
+			work: %[ x: System.desktopLeft, y: System.desktopTop, w: System.desktopWidth, h: System.desktopHeight ]
+		];
+	}
+	function setDpiAwareness() {}
+
+	function setCursorPos() {}
+	function setClipCursor() {}
+	function getSystemMetrics(name) {
+		var values = %[ CXSCREEN: System.screenWidth, CYSCREEN: System.screenHeight, CMONITORS: 1, MOUSEPRESENT: 1,
+			CXDOUBLECLK: 4, CYDOUBLECLK: 4, CXDRAG: 4, CYDRAG: 4, CYMENU: 26 ];
+		var value = values[name.toUpperCase()];
+		return value === void ? 0 : value;
+	}
+	function getDoubleClickTime() { return 500; }
+	function readEnvValue() { return void; }
+	function expandEnvString(text) { return text; }
+	function breathe() {}
+	function isBreathing() { return false; }
+}
+
+class Scripts__members {
+	function setEvalErrorLog() {}
+}

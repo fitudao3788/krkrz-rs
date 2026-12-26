@@ -1,0 +1,140 @@
+// menu.dll。表示と、選んでもらうところは、プレイヤーが受け持つ。見た目を変えたら markChanged で知らせる。
+class MenuItem {
+	var _window, _parent, _children = [], _caption = "", _checked = false, _enabled = true;
+	var _group = 0, _radio = false, _shortcut = "", _shortcutName = "", _visible = true, _rightJustify = false, _icon = 0;
+
+	function MenuItem(window, caption = "") {
+		_window = window;
+		_caption = caption;
+	}
+	function finalize() {
+		var children = _children;
+		_children = [];
+		for (var i = 0; i < children.count; i++) {
+			invalidate children[i] if isvalid children[i];
+		}
+		_parent._remove(this) if _parent !== void && isvalid _parent;
+	}
+	function add(item) { insert(item, _children.count); }
+	function insert(item, index) {
+		_children.insert(index, item);
+		item._parent = this;
+		global.MenuItem.markChanged();
+	}
+	function remove(item) {
+		_remove(item);
+		item._parent = void;
+	}
+	function _remove(item) { _children.remove(item); global.MenuItem.markChanged(); }
+	// 選んでもらい、選んだ項目の onClick を呼ぶ。
+	function popup(flags, x, y) {
+		var item = global.MenuItem.track(_describe(true));
+		if (item === void) return 0;
+		item._choose();
+		return 1;
+	}
+	// 開いている間に使えなくなっていれば、選んでも何もしない。
+	function _choose() { fireClick() if _enabled; }
+	// 表示する項目の [文字, キー, 使えるか, 印があるか, 右に寄せるか, 絵の番号, 子の配列か void, 項目]。
+	function _describe(isDeep) {
+		var rows = [];
+		for (var i = 0; i < _children.count; i++) {
+			var item = _children[i];
+			if (!item._visible) continue;
+			var children = void;
+			children = isDeep ? item._describe(true) : [] if item._children.count > 0;
+			rows.add([item._caption, item._shortcut, item._enabled, item._checked, item._rightJustify, item._icon, children, item]);
+		}
+		return rows;
+	}
+	// 辞書の配列を、_describe と同じ形にする。
+	function describeAll(items) {
+		var rows = [];
+		for (var i = 0; i < items.count; i++) {
+			var item = items[i];
+			if (item.visible !== void && !item.visible) continue;
+			var children = void;
+			children = global.MenuItem.describeAll(item.children) if item.children !== void;
+			var isEnabled = item.enabled === void || item.enabled;
+			rows.add([string item.caption, "", isEnabled, item.checked, false, global.MenuItem.iconNumber(item.bmpItem), children, item]);
+		}
+		return rows;
+	}
+	// 絵は、Windows が用意しているものだけを番号で表す。
+	function iconNumber(picture) { return typeof picture == "Integer" ? picture : 0; }
+	// name のショートカットを持つ項目があれば、選んだことにする。
+	function _press(name) {
+		for (var i = 0; i < _children.count; i++) {
+			var item = _children[i];
+			if (!item._enabled) continue;
+			if (item._shortcutName == name && item._children.count == 0) {
+				item.fireClick();
+				return true;
+			}
+			if (item._press(name)) return true;
+		}
+		return false;
+	}
+	function fireClick() { onClick(); }
+	function onClick() {}
+	property caption { getter { return _caption; } setter(v) { _caption = string v; global.MenuItem.markChanged(); } }
+	property checked {
+		getter { return _checked; }
+		setter(v) {
+			_checked = !!v;
+			global.MenuItem.markChanged();
+			if (_checked && _radio && _parent !== void) {
+				var siblings = _parent._children;
+				for (var i = 0; i < siblings.count; i++) {
+					var item = siblings[i];
+					item._checked = false if item != this && item._radio && item._group == _group;
+				}
+			}
+		}
+	}
+	property enabled { getter { return _enabled; } setter(v) { _enabled = !!v; global.MenuItem.markChanged(); } }
+	property group { getter { return _group; } setter(v) { _group = +v; } }
+	property radio { getter { return _radio; } setter(v) { _radio = !!v; } }
+	property shortcut { getter { return _shortcut; } setter(v) { _shortcut = string v; _shortcutName = _shortcut.toLowerCase(); } }
+	property visible { getter { return _visible; } setter(v) { _visible = !!v; global.MenuItem.markChanged(); } }
+	property rightJustify { getter { return _rightJustify; } setter(v) { _rightJustify = !!v; global.MenuItem.markChanged(); } }
+	property children { getter { return _children; } }
+	property parent { getter { return _parent === void ? null : _parent; } }
+	property root {
+		getter {
+			var item = this;
+			while (item._parent !== void) item = item._parent;
+			return item;
+		}
+	}
+	property index {
+		getter { return _parent === void ? 0 : _parent._children.find(this); }
+		setter(v) {
+			if (_parent !== void) {
+				_parent._children.remove(this);
+				_parent._children.insert(v, this);
+				global.MenuItem.markChanged();
+			}
+		}
+	}
+	property window { getter { return _window; } }
+	property HMENU { getter { return 0; } }
+}
+
+
+const tpmLeftButton = 0, tpmRightButton = 2, tpmLeftAlign = 0, tpmCenterAlign = 4, tpmRightAlign = 8,
+	tpmTopAlign = 0, tpmVCenterAlign = 0x10, tpmBottomAlign = 0x20, tpmHorizontal = 0, tpmVertical = 0x40,
+	tpmNoNotify = 0x80, tpmReturnCmd = 0x100, tpmRecurse = 1, tpmHorPosAnimation = 0x400, tpmHorNegAnimation = 0x800,
+	tpmVerPosAnimation = 0x1000, tpmVerNegAnimation = 0x2000, tpmNoAnimation = 0x4000;
+
+class Window__members {
+	property menu {
+		getter {
+			if (typeof this.__rootMenu == "undefined") {
+				this.__rootMenu = new MenuItem(this, "");
+				add(this.__rootMenu);
+			}
+			return this.__rootMenu;
+		}
+	}
+}

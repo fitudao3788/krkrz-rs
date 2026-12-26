@@ -1,0 +1,13 @@
+[package]
+name = "krkrz-emote"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+# E-mote の計算。MPL-2.0。
+eluna = { package = "eluna_rs", path = "../../vendor/eluna" }
+krkrz-core = { path = "../core" }
+krkrz-graphics = { path = "../graphics" }
+krkrz-tjs2 = { path = "../tjs2" }
+rayon = "1"

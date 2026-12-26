@@ -1,0 +1,15 @@
+%[
+	mode: %[
+		type: "select text",
+		items: [
+			"opaque", "alpha", "add", "sub", "mul", "dodge", "darken", "lighten", "screen", "addalpha",
+			"psnormal", "psadd", "pssub", "psmul", "psscreen", "psoverlay", "pshlight", "psslight", "psdodge",
+			"psdodge5", "psburn", "pslighten", "psdarken", "psdiff", "psdiff5", "psexcl", "opaque"
+		],
+		desc: "blending mode",
+		"default" => "alpha"
+	],
+	offs_x: %[type: "integer", desc: "offset x", "default" => 0],
+	offs_y: %[type: "integer", desc: "offset y", "default" => 0],
+	offs_unit: %[type: "select text", items: ["pixel"], desc: "offset unit", "default" => "pixel"]
+]

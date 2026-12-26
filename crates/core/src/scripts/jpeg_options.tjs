@@ -1,0 +1,6 @@
+%[
+	quality: %[type: "range", min: 1, max: 100, desc: "100 is high quality, 1 is low quality", "default" => 90],
+	subsampling: %[type: "select", items: ["4:2:0", "4:2:2", "4:4:4"], desc: "subsampling", "default" => 0],
+	dct: %[type: "select", items: ["islow", "ifast", "float"], desc: "DCT method", "default" => 0],
+	progressive: %[type: "boolean", desc: "progressive", "default" => true]
+]

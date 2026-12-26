@@ -1,0 +1,30 @@
+[package]
+name = "krkrz-player"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck = "1"
+cpal = "0.18"
+dirs = "6"
+krkrz-audio = { path = "../audio" }
+krkrz-core = { path = "../core" }
+krkrz-graphics = { path = "../graphics" }
+krkrz-launcher = { path = "../launcher" }
+krkrz-speech = { path = "../speech" }
+krkrz-video = { path = "../video" }
+# 小さな確保と解放がとても多い。Windows の標準のものは遅い。
+mimalloc = { version = "0.1", default-features = false }
+pollster = "0.4"
+wgpu = { version = "31", default-features = false, features = ["std", "dx12", "metal", "vulkan", "gles", "wgsl"] }
+winit = "0.30"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+gilrs = "0.11"
+arboard = { version = "3", default-features = false }
+open = "5"
+rfd = "0.18"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }

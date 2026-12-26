@@ -1,0 +1,32 @@
+[workspace]
+exclude = ["vendor"]
+resolver = "2"
+members = ["crates/xp3", "crates/cxdec", "crates/tjs2", "crates/psb", "crates/graphics", "crates/audio", "crates/core", "crates/dll", "crates/emote", "crates/video", "crates/speech", "crates/launcher", "crates/player", "crates/android", "crates/tools"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+
+[profile.dev]
+opt-level = 1
+
+# 画素の計算は、最適化なしでは確認もできないほど遅い。
+[profile.dev.package.krkrz-audio]
+opt-level = 3
+
+[profile.dev.package.krkrz-graphics]
+opt-level = 3
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+
+# DLL の命令の解釈は、まとめて最適化すると速い。
+[profile.release.package.krkrz-dll]
+codegen-units = 1

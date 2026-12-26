@@ -1,0 +1,22 @@
+[package]
+name = "krkrz-dll"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+iced-x86 = { version = "1.21", default-features = false, features = ["std", "decoder", "instr_info", "nasm", "code_asm"] }
+krkrz-core = { path = "../core" }
+krkrz-graphics = { path = "../graphics" }
+krkrz-tjs2 = { path = "../tjs2" }
+krkrz-xp3 = { path = "../xp3" }
+flate2.workspace = true
+md-5 = "0.10"
+
+# iOS は、実行時に機械語を作れない。
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+cranelift-codegen = "0.139"
+cranelift-frontend = "0.139"
+cranelift-jit = "0.139"
+cranelift-module = "0.139"
+cranelift-native = "0.139"

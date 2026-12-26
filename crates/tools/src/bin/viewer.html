@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>krkrz-rs viewer</title>
+<style>body { margin: 0; background: #222; color: #ccc; font: 12px sans-serif } img { display: block; max-width: 100% }</style>
+<img id="screen">
+<p><button id="more">1 秒進める</button> <span id="state"></span></p>
+<script>
+const screen_image = document.getElementById("screen");
+const state = document.getElementById("state");
+let is_busy = false;
+async function run(query) {
+  if (is_busy) return;
+  is_busy = true;
+  state.textContent = "実行中";
+  const image = await (await fetch("/run?" + query)).blob();
+  URL.revokeObjectURL(screen_image.src);
+  screen_image.src = URL.createObjectURL(image);
+  state.textContent = "";
+  is_busy = false;
+}
+function position(event) {
+  const scale = screen_image.naturalWidth / screen_image.clientWidth;
+  return `x=${Math.round(event.offsetX * scale)}&y=${Math.round(event.offsetY * scale)}`;
+}
+screen_image.draggable = false;
+screen_image.onclick = event => run(`ms=1000&${position(event)}&button=left`);
+screen_image.oncontextmenu = event => { event.preventDefault(); run(`ms=1000&${position(event)}&button=right`); };
+document.getElementById("more").onclick = () => run("ms=1000");
+run("ms=16");
+</script>

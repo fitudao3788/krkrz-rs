@@ -1,0 +1,17 @@
+[package]
+name = "wmv-decoder"
+version = "0.2.0"
+license = "MPL-2.0"
+description = "Pure-Rust WMV/WMA video and audio decoder"
+repository = "https://github.com/xmoezzz/siglus_rs"
+edition = "2024"
+publish = false
+
+[features]
+default = ["audio"]
+audio = []
+
+[dependencies]
+byteorder = "1.5"
+thiserror = "1.0"
+log = "0.4"

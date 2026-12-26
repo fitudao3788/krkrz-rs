@@ -1,0 +1,50 @@
+// emoteplayer.dll。元のレイヤーの子として、モデルだけを描くレイヤーを持つ。
+class SeparateLayerAdaptor {
+	var owner;
+	var target;
+	function SeparateLayerAdaptor(owner) {
+		this.owner = owner;
+		target = new global.Layer(owner.window, owner);
+		target.hitThreshold = 256;
+		target.type = ltAlpha;
+		target.visible = true;
+	}
+	function finalize() {
+		if (target !== void && isvalid target) invalidate target;
+		target = void;
+	}
+	// 描く先のレイヤーを空にする。元のレイヤーの大きさは描いた後に決まることがあるので、画面全体を使う。
+	function prepare() {
+		var screen = owner.window.primaryLayer;
+		var width = Math.max(owner.width, screen.width), height = Math.max(owner.height, screen.height);
+		if (target.width != width || target.height != height) {
+			target.setSize(width, height);
+			target.setImageSize(width, height);
+		}
+		target.fillRect(0, 0, target.imageWidth, target.imageHeight, 0);
+		return target;
+	}
+	function clear() {}
+}
+// 画面と同じ大きさの共用の画像にモデルを描き、`captureCanvas` で別のレイヤーに移す。
+class D3DAdaptor {
+	var target;
+	var clearEnabled = true;
+	var canvasCaptureEnabled = false;
+	function D3DAdaptor(window, width, height, originX, originY) {
+		target = new global.Layer(window, window.primaryLayer);
+		target.type = ltAlpha;
+		target.setSize(width, height);
+		target.setImageSize(width, height);
+	}
+	function finalize() {
+		if (target !== void && isvalid target) invalidate target;
+		target = void;
+	}
+	function prepare() {
+		if (clearEnabled) target.fillRect(0, 0, target.imageWidth, target.imageHeight, 0);
+		return target;
+	}
+	function captureCanvas(layer) { layer.assignImages(target); }
+	function unloadUnusedTextures() {}
+}
