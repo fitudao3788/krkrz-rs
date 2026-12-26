@@ -3,6 +3,7 @@ name = "krkrz-xp3"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 flate2.workspace = true

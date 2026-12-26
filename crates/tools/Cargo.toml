@@ -3,6 +3,7 @@ name = "krkrz-tools"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 krkrz-audio = { path = "../audio" }

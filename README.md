@@ -18,6 +18,9 @@
 
 ## ライセンス
 
+[Apache-2.0](LICENSE)。次のものは、それぞれのライセンスに従います。
+
 - `vendor/eluna` ([変更点](vendor/eluna/UPSTREAM.md)) と `vendor/wmv-decoder` ([変更点](vendor/wmv-decoder/UPSTREAM.md)): MPL-2.0
 - 画面の拡大: [AMD FidelityFX Super Resolution 1.0](docs/licenses/fsr.txt)
+- 画像の合成などの計算式: [吉里吉里Z](docs/licenses/krkrz.txt) に合わせたもの
 - PSD の編集と合成: [wamsoft の psdparse](docs/licenses/psdparse.txt) の移植

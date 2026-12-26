@@ -3,6 +3,7 @@ name = "krkrz-emote"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 # E-mote の計算。MPL-2.0。
